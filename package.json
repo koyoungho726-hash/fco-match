@@ -1,0 +1,9 @@
+{
+  "name": "fco-match",
+  "version": "1.0.0",
+  "description": "FC Online 전적 대시보드",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

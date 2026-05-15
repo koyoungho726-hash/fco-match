@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FC Online 전적 대시보드</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+
+  :root {
+    --bg: #0a0c10;
+    --surface: #12151c;
+    --surface2: #1a1f2b;
+    --border: #252b38;
+    --accent: #00d4ff;
+    --accent2: #ff3d5a;
+    --win: #00e676;
+    --lose: #ff3d5a;
+    --draw: #ffd740;
+    --text: #e8eaf0;
+    --muted: #6b7585;
+    --card-shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans KR', sans-serif;
+    min-height: 100vh;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  header h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 3px;
+    color: var(--accent);
+  }
+  header span { color: var(--muted); font-size: 13px; }
+
+  /* ─── TABS ─── */
+  .tabs {
+    display: flex;
+    gap: 0;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+  }
+  .tab-btn {
+    padding: 14px 24px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+  }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+
+  .tab-panel { display: none; padding: 28px 32px; }
+  .tab-panel.active { display: block; }
+
+  /* ─── PLAYER MANAGER ─── */
+  .section-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .player-add-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .player-add-row input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .player-add-row input:focus { border-color: var(--accent); }
+  .player-add-row input::placeholder { color: var(--muted); }
+
+  .btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 6px;
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary:hover { background: #33ddff; }
+  .btn-danger { background: var(--accent2); color: #fff; font-size: 12px; padding: 6px 12px; }
+  .btn-danger:hover { background: #ff6080; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .player-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .player-chip {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    transition: border-color 0.2s;
+  }
+  .player-chip:hover { border-color: var(--muted); }
+  .player-chip .name {
+    font-size: 14px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .player-chip .status {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+  }
+  .player-chip .status.ok { background: var(--win); }
+  .player-chip .status.err { background: var(--lose); }
+  .player-chip .status.loading { background: var(--accent); animation: pulse 1s infinite; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .count-badge {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+  .count-badge span { color: var(--accent); font-weight: 700; }
+
+  /* ─── RESULTS ─── */
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    flex-wrap: gap;
+    gap: 12px;
+  }
+
+  .matchtype-filter {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .mt-btn {
+    padding: 6px 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'Noto Sans KR', sans-serif;
+  }
+  .mt-btn.active { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 700; }
+  .mt-btn:hover:not(.active) { border-color: var(--muted); color: var(--text); }
+
+  /* ─── PLAYER CARD ─── */
+  .player-results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+  }
+
+  .player-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .player-card:hover { border-color: var(--border); transform: translateY(-2px); }
+
+  .pc-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .pc-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 1px;
+    color: var(--text);
+  }
+  .pc-level {
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface2);
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+
+  .wdl-bar {
+    display: flex;
+    height: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    gap: 2px;
+  }
+  .wdl-bar .w { background: var(--win); }
+  .wdl-bar .d { background: var(--draw); }
+  .wdl-bar .l { background: var(--lose); }
+
+  .wdl-stats {
+    display: flex;
+    gap: 0;
+    margin-bottom: 14px;
+  }
+  .wdl-stat {
+    flex: 1;
+    text-align: center;
+    padding: 8px 4px;
+    border-radius: 6px;
+  }
+  .wdl-stat .val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 26px;
+    line-height: 1;
+  }
+  .wdl-stat .lbl { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .wdl-stat.win .val { color: var(--win); }
+  .wdl-stat.draw .val { color: var(--draw); }
+  .wdl-stat.lose .val { color: var(--lose); }
+
+  .pc-sub {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .pc-sub .wr { color: var(--text); font-weight: 700; }
+
+  .loading-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 80px;
+    color: var(--muted);
+    font-size: 13px;
+    gap: 8px;
+  }
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ─── MATRIX ─── */
+  .matrix-wrap {
+    overflow-x: auto;
+  }
+  .matrix-info {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 16px;
+    line-height: 1.6;
+  }
+  .matrix-info strong { color: var(--text); }
+
+  table.matrix {
+    border-collapse: collapse;
+    font-size: 12px;
+    min-width: 100%;
+  }
+  table.matrix th, table.matrix td {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    text-align: center;
+    white-space: nowrap;
+  }
+  table.matrix thead th {
+    background: var(--surface2);
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 11px;
+  }
+  table.matrix thead th:first-child {
+    text-align: left;
+    color: var(--text);
+    font-size: 12px;
+  }
+  table.matrix tbody td:first-child {
+    background: var(--surface2);
+    font-weight: 700;
+    text-align: left;
+    color: var(--text);
+  }
+  table.matrix tbody td.self {
+    background: var(--surface);
+    color: var(--border);
+  }
+  table.matrix tbody td.win-cell { color: var(--win); font-weight: 700; }
+  table.matrix tbody td.lose-cell { color: var(--lose); }
+  table.matrix tbody td.draw-cell { color: var(--draw); }
+  table.matrix tbody td.empty-cell { color: var(--border); }
+
+  .no-data {
+    text-align: center;
+    padding: 48px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .no-data .icon { font-size: 40px; margin-bottom: 12px; }
+
+  .global-load-btn {
+    width: 100%;
+    padding: 14px;
+    font-size: 15px;
+    letter-spacing: 1px;
+    margin-top: 8px;
+  }
+
+  .alert {
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+  .alert-info { background: rgba(0,212,255,0.08); border: 1px solid rgba(0,212,255,0.2); color: var(--accent); }
+  .alert-warn { background: rgba(255,215,64,0.08); border: 1px solid rgba(255,215,64,0.2); color: var(--draw); }
+  .alert-err  { background: rgba(255,61,90,0.08);  border: 1px solid rgba(255,61,90,0.2);  color: var(--lose); }
+
+  .progress-bar-wrap { margin-bottom: 20px; }
+  .progress-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .progress-bar { height: 4px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.3s; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>FC ONLINE</h1>
+  <span>전적 대시보드</span>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('players')">👥 구단주 관리</button>
+  <button class="tab-btn" onclick="switchTab('results')">📊 전적 조회</button>
+  <button class="tab-btn" onclick="switchTab('matrix')">⚔️ 상대 전적</button>
+</div>
+
+<!-- ── TAB 1: 구단주 관리 ── -->
+<div id="tab-players" class="tab-panel active">
+  <p class="section-title">구단주 목록 관리</p>
+
+  <div class="player-add-row">
+    <input type="text" id="nicknameInput" placeholder="구단주명 입력 (최대 20명)" maxlength="30"
+      onkeydown="if(event.key==='Enter') addPlayer()">
+    <button class="btn btn-primary" onclick="addPlayer()">추가</button>
+  </div>
+
+  <div class="count-badge">등록된 구단주: <span id="playerCount">0</span> / 20명</div>
+
+  <div class="player-grid" id="playerGrid"></div>
+
+  <div id="validateMsg"></div>
+
+  <button class="btn btn-primary global-load-btn" id="loadBtn" onclick="loadAllData()" disabled>
+    🔄 전적 데이터 불러오기
+  </button>
+</div>
+
+<!-- ── TAB 2: 전적 조회 ── -->
+<div id="tab-results" class="tab-panel">
+  <div class="results-header">
+    <p class="section-title" style="margin:0">매치 타입별 전적</p>
+    <div class="matchtype-filter" id="matchtypeFilter"></div>
+  </div>
+
+  <div id="progressWrap" style="display:none">
+    <div class="progress-bar-wrap">
+      <div class="progress-label" id="progressLabel">데이터 로딩 중...</div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div id="resultsContainer">
+    <div class="no-data">
+      <div class="icon">⚽</div>
+      <div>구단주 관리 탭에서 구단주를 추가하고<br>전적 데이터를 불러오세요</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── TAB 3: 상대 전적 ── -->
+<div id="tab-matrix" class="tab-panel">
+  <div class="alert alert-info">
+    📌 공식경기 1vs1 기준으로 20명 간의 최근 100경기에서 상대방과의 매치를 분석합니다.<br>
+    셀 형식: <strong>승-무-패</strong> (행 기준 플레이어가 열 기준 플레이어를 상대한 결과)
+  </div>
+  <div id="matrixContainer">
+    <div class="no-data">
+      <div class="icon">⚔️</div>
+      <div>전적 데이터를 먼저 불러오세요</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const BASE = 'http://localhost:3000';
+
+// ─── STATE ───
+let players = JSON.parse(localStorage.getItem('fco_players') || '[]');
+// { nickname, ouid, status: 'pending'|'ok'|'err' }
+
+let matchData = {};
+// { [ouid]: { matchIds: [], details: [] } }
+
+let matchTypes = [];
+// [{ matchtype, desc }]
+
+let selectedMatchtype = 50; // 공식경기 1vs1 기본
+
+// ─── INIT ───
+renderPlayerGrid();
+updateCount();
+
+// ─── TABS ───
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ─── PLAYER MANAGEMENT ───
+function saveToStorage() {
+  localStorage.setItem('fco_players', JSON.stringify(players));
+}
+
+function addPlayer() {
+  const input = document.getElementById('nicknameInput');
+  const name = input.value.trim();
+  if (!name) return;
+  if (players.length >= 20) {
+    showMsg('최대 20명까지 추가할 수 있습니다.', 'warn');
+    return;
+  }
+  if (players.find(p => p.nickname === name)) {
+    showMsg('이미 추가된 구단주입니다.', 'warn');
+    return;
+  }
+  players.push({ nickname: name, ouid: null, status: 'pending' });
+  input.value = '';
+  saveToStorage();
+  renderPlayerGrid();
+  updateCount();
+  clearMsg();
+}
+
+function removePlayer(nickname) {
+  players = players.filter(p => p.nickname !== nickname);
+  saveToStorage();
+  renderPlayerGrid();
+  updateCount();
+}
+
+function renderPlayerGrid() {
+  const grid = document.getElementById('playerGrid');
+  if (players.length === 0) {
+    grid.innerHTML = '<div style="color:var(--muted);font-size:13px;grid-column:1/-1">추가된 구단주가 없습니다.</div>';
+  } else {
+    grid.innerHTML = players.map(p => `
+      <div class="player-chip">
+        <span class="name" title="${p.nickname}">${p.nickname}</span>
+        <div style="display:flex;align-items:center;gap:6px">
+          <div class="status ${p.status === 'ok' ? 'ok' : p.status === 'err' ? 'err' : 'pending'}"></div>
+          <button class="btn btn-danger" onclick="removePlayer('${p.nickname}')">✕</button>
+        </div>
+      </div>
+    `).join('');
+  }
+  document.getElementById('loadBtn').disabled = players.length === 0;
+}
+
+function updateCount() {
+  document.getElementById('playerCount').textContent = players.length;
+}
+
+function showMsg(msg, type = 'info') {
+  document.getElementById('validateMsg').innerHTML = `<div class="alert alert-${type === 'warn' ? 'warn' : 'info'}">${msg}</div>`;
+}
+function clearMsg() {
+  document.getElementById('validateMsg').innerHTML = '';
+}
+
+// ─── LOAD ALL DATA ───
+async function loadAllData() {
+  if (players.length === 0) return;
+
+  matchData = {};
+
+  // 1. Fetch matchtype list
+  try {
+    const mt = await fetch(`${BASE}/api/metadata/matchtype`).then(r => r.json());
+    if (Array.isArray(mt)) {
+      matchTypes = mt;
+    }
+  } catch(e) {
+    console.warn('matchtype 메타 로드 실패, 기본값 사용');
+    matchTypes = [
+      { matchtype: 50, desc: '공식경기 1vs1' },
+      { matchtype: 40, desc: '클래식(스페셜매치) 1vs1' },
+    ];
+  }
+
+  renderMatchtypeFilter();
+
+  // 2. ouid 조회
+  showProgress(0, `구단주 ouid 조회 중...`);
+  const total = players.length;
+  let done = 0;
+
+  for (const p of players) {
+    try {
+      const res = await fetch(`${BASE}/api/ouid?nickname=${encodeURIComponent(p.nickname)}`).then(r=>r.json());
+      if (res.ouid) {
+        p.ouid = res.ouid;
+        p.status = 'ok';
+      } else {
+        p.status = 'err';
+      }
+    } catch {
+      p.status = 'err';
+    }
+    done++;
+    showProgress(done / total * 40, `ouid 조회 중... (${done}/${total})`);
+    renderPlayerGrid();
+  }
+
+  const validPlayers = players.filter(p => p.status === 'ok');
+  if (validPlayers.length === 0) {
+    hideProgress();
+    document.getElementById('resultsContainer').innerHTML = `<div class="alert alert-err">유효한 구단주를 찾을 수 없습니다. 닉네임을 확인해주세요.</div>`;
+    return;
+  }
+
+  // 3. 각 구단주 매치 목록 + 상세 조회
+  // 공식경기(50), 클래식/스페셜매치(40) 둘 다 당겨옴
+  const matchtypesToFetch = [50, 40];
+  let fetchedCount = 0;
+  const totalFetches = validPlayers.length * matchtypesToFetch.length;
+
+  for (const p of validPlayers) {
+    matchData[p.ouid] = { nickname: p.nickname, byType: {} };
+    for (const mt of matchtypesToFetch) {
+      showProgress(40 + (fetchedCount / totalFetches) * 50, `${p.nickname} 매치 기록 로딩 중...`);
+      try {
+        const ids = await fetch(`${BASE}/api/matches?ouid=${p.ouid}&matchtype=${mt}&limit=100`).then(r=>r.json());
+        if (Array.isArray(ids) && ids.length > 0) {
+          // 매치 상세는 최근 30개만
+          const detailIds = ids.slice(0, 30);
+          const details = [];
+          for (const matchid of detailIds) {
+            try {
+              const d = await fetch(`${BASE}/api/match/detail?matchid=${matchid}`).then(r=>r.json());
+              // 유효한 상세 데이터인지 확인
+              if (d && d.matchInfo && Array.isArray(d.matchInfo)) {
+                details.push(d);
+              }
+            } catch(e) {
+              console.warn('match detail 오류:', matchid, e);
+            }
+          }
+          matchData[p.ouid].byType[mt] = { ids, details };
+        } else {
+          matchData[p.ouid].byType[mt] = { ids: [], details: [] };
+        }
+      } catch {
+        matchData[p.ouid].byType[mt] = { ids: [], details: [] };
+      }
+      fetchedCount++;
+    }
+  }
+
+  showProgress(100, '완료!');
+  setTimeout(() => {
+    hideProgress();
+    renderResults();
+    renderMatrix();
+    switchTabByName('results');
+  }, 600);
+
+  saveToStorage();
+}
+
+function showProgress(pct, label) {
+  document.getElementById('progressWrap').style.display = 'block';
+  document.getElementById('progressLabel').textContent = label;
+  document.getElementById('progressFill').style.width = pct + '%';
+}
+function hideProgress() {
+  document.getElementById('progressWrap').style.display = 'none';
+}
+
+function switchTabByName(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.querySelectorAll('.tab-btn')[name === 'players' ? 0 : name === 'results' ? 1 : 2].classList.add('active');
+}
+
+// ─── MATCHTYPE FILTER ───
+function renderMatchtypeFilter() {
+  const container = document.getElementById('matchtypeFilter');
+  const relevant = [50, 40];
+  const labels = { 50: '공식경기 1vs1', 40: '클래식(스페셜매치) 1vs1' };
+
+  container.innerHTML = relevant.map(mt => `
+    <button class="mt-btn ${selectedMatchtype === mt ? 'active' : ''}" onclick="selectMatchtype(${mt})">
+      ${labels[mt] || 'type ' + mt}
+    </button>
+  `).join('');
+}
+
+function selectMatchtype(mt) {
+  selectedMatchtype = mt;
+  renderMatchtypeFilter();
+  renderResults();
+}
+
+// ─── RESULTS ───
+function renderResults() {
+  const container = document.getElementById('resultsContainer');
+  const validPlayers = players.filter(p => p.status === 'ok');
+
+  if (validPlayers.length === 0) {
+    container.innerHTML = '<div class="no-data"><div class="icon">⚽</div><div>데이터 없음</div></div>';
+    return;
+  }
+
+  const cards = validPlayers.map(p => {
+    const data = matchData[p.ouid];
+    if (!data) return '';
+
+    const typeData = data.byType[selectedMatchtype];
+    if (!typeData || typeData.ids.length === 0) {
+      return `
+        <div class="player-card">
+          <div class="pc-header">
+            <div class="pc-name">${p.nickname}</div>
+          </div>
+          <div style="color:var(--muted);font-size:13px">이 매치 타입의 기록 없음</div>
+        </div>`;
+    }
+
+    // 상세 데이터에서 승무패 계산
+    let w = 0, d = 0, l = 0;
+    for (const detail of typeData.details) {
+      if (!detail || !detail.matchInfo) continue;
+      const myInfo = detail.matchInfo.find(m => m.ouid === p.ouid);
+      if (!myInfo) continue;
+      const result = myInfo.matchDetail?.matchResult;
+      if (result === '승') w++;
+      else if (result === '무') d++;
+      else if (result === '패') l++;
+    }
+
+    const total = w + d + l;
+    const detailTotal = typeData.details.length;
+    const allTotal = typeData.ids.length;
+
+    const wr = total > 0 ? Math.round(w / total * 100) : 0;
+    const wPct = total > 0 ? (w / total * 100) : 0;
+    const dPct = total > 0 ? (d / total * 100) : 0;
+    const lPct = total > 0 ? (l / total * 100) : 0;
+
+    return `
+      <div class="player-card">
+        <div class="pc-header">
+          <div class="pc-name">${p.nickname}</div>
+          <div class="pc-level">총 ${allTotal}경기</div>
+        </div>
+        <div class="wdl-bar">
+          <div class="w" style="width:${wPct}%"></div>
+          <div class="d" style="width:${dPct}%"></div>
+          <div class="l" style="width:${lPct}%"></div>
+        </div>
+        <div class="wdl-stats">
+          <div class="wdl-stat win"><div class="val">${w}</div><div class="lbl">승</div></div>
+          <div class="wdl-stat draw"><div class="val">${d}</div><div class="lbl">무</div></div>
+          <div class="wdl-stat lose"><div class="val">${l}</div><div class="lbl">패</div></div>
+        </div>
+        <div class="pc-sub">
+          <span>최근 ${detailTotal}경기 분석</span>
+          <span class="wr">승률 ${wr}%</span>
+        </div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `<div class="player-results-grid">${cards}</div>`;
+}
+
+// ─── MATRIX ───
+function renderMatrix() {
+  const container = document.getElementById('matrixContainer');
+  const validPlayers = players.filter(p => p.status === 'ok');
+
+  if (validPlayers.length < 2) {
+    container.innerHTML = '<div class="no-data"><div class="icon">⚔️</div><div>상대전적 분석을 위해 최소 2명 이상 필요합니다</div></div>';
+    return;
+  }
+
+  // ouid set for quick lookup
+  const ouidSet = new Set(validPlayers.map(p => p.ouid));
+  const ouidToNickname = {};
+  validPlayers.forEach(p => { ouidToNickname[p.ouid] = p.nickname; });
+
+  // 공식경기(50) + 스페셜(60) 각각 매트릭스
+  const matchtypeInfo = [
+    { mt: 50, label: '공식경기 1vs1' },
+    { mt: 40, label: '클래식(스페셜매치) 1vs1' },
+  ];
+
+  let html = '';
+
+  for (const { mt, label } of matchtypeInfo) {
+    // matrix[rowOuid][colOuid] = { w, d, l }
+    const matrix = {};
+    for (const p of validPlayers) {
+      matrix[p.ouid] = {};
+      for (const q of validPlayers) {
+        if (p.ouid !== q.ouid) matrix[p.ouid][q.ouid] = { w: 0, d: 0, l: 0 };
+      }
+    }
+
+    // 각 플레이어의 매치 상세에서 상대방이 등록된 구단주인지 확인
+    for (const p of validPlayers) {
+      const data = matchData[p.ouid];
+      if (!data) continue;
+      const typeData = data.byType[mt];
+      if (!typeData) continue;
+
+      for (const detail of typeData.details) {
+        if (!detail || !detail.matchInfo || detail.matchInfo.length < 2) continue;
+        const myInfo = detail.matchInfo.find(m => m.ouid === p.ouid);
+        const oppInfo = detail.matchInfo.find(m => m.ouid !== p.ouid);
+        if (!myInfo || !oppInfo) continue;
+        if (!ouidSet.has(oppInfo.ouid)) continue; // 등록된 구단주끼리만
+
+        const result = myInfo.matchDetail?.matchResult;
+        if (!matrix[p.ouid][oppInfo.ouid]) matrix[p.ouid][oppInfo.ouid] = { w: 0, d: 0, l: 0 };
+        if (result === '승') matrix[p.ouid][oppInfo.ouid].w++;
+        else if (result === '무') matrix[p.ouid][oppInfo.ouid].d++;
+        else if (result === '패') matrix[p.ouid][oppInfo.ouid].l++;
+      }
+    }
+
+    // 매트릭스 테이블 렌더
+    const headers = validPlayers.map(p => `<th title="${p.nickname}">${p.nickname.length > 6 ? p.nickname.slice(0,6)+'…' : p.nickname}</th>`).join('');
+
+    const rows = validPlayers.map(p => {
+      const cells = validPlayers.map(q => {
+        if (p.ouid === q.ouid) return `<td class="self">-</td>`;
+        const cell = matrix[p.ouid]?.[q.ouid] || { w: 0, d: 0, l: 0 };
+        const total = cell.w + cell.d + cell.l;
+        if (total === 0) return `<td class="empty-cell">-</td>`;
+        let cls = 'draw-cell';
+        if (cell.w > cell.l) cls = 'win-cell';
+        else if (cell.l > cell.w) cls = 'lose-cell';
+        return `<td class="${cls}">${cell.w}-${cell.d}-${cell.l}</td>`;
+      }).join('');
+      return `<tr><td>${p.nickname}</td>${cells}</tr>`;
+    }).join('');
+
+    html += `
+      <div style="margin-bottom:36px">
+        <div class="section-title" style="margin-bottom:12px">${label} 상대전적 (최근 30경기 기준)</div>
+        <div class="matrix-wrap">
+          <table class="matrix">
+            <thead><tr><th>↓ vs →</th>${headers}</tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      </div>`;
+  }
+
+  container.innerHTML = html;
+}
+</script>
+</body>
+</html>
